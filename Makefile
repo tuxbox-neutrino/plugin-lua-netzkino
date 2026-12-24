@@ -139,9 +139,11 @@ ifneq ($(strip $(SECONDARY_DIR)),)
 endif
 
 # The box has no standalone Lua interpreter; luajit speaks the same 5.1
-# dialect, so a parse check here catches a broken file before a build.
+# dialect, so a parse check here catches a broken file before a build,
+# and the host tests run the plugin against stubs of the Neutrino API.
 check:
 	$(LUA) -e 'assert(loadfile("$(PLUGIN_LUA)"))'
+	$(LUA) "$(CURDIR)/tests/run_tests.lua" "$(PLUGIN_LUA)"
 
 clean:
 	@echo "Nothing to clean"
