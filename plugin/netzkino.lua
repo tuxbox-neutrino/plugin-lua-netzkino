@@ -567,7 +567,7 @@ function download_stream(_id)
 	local cf = io.open(config_file, "r")
 	if cf then
 		for line in cf:lines() do
-			d_path = line:match("download_path=(.-);") or d_path;
+			d_path = line:match("^%s*download_path=([^;]+);") or d_path;
 		end
 		cf:close();
 	end
