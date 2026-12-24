@@ -120,13 +120,24 @@ hintbox = {new = function(t)
 	return {paint = function() end, hide = function() end}
 end}
 local menus = {}
+-- the rows to pick, one for each menu that opens; with none left a menu is
+-- closed without a choice
+local picks = {}
 menu = {new = function(t)
-	local m = {title = t.name, items = {}}
+	local m, rows = {title = t.name, items = {}}, {}
 	menus[#menus + 1] = m
 	return {
 		addKey = function() end,
-		addItem = function(_, item) m.items[#m.items + 1] = item.name end,
-		exec = function() end,
+		addItem = function(_, item)
+			m.items[#m.items + 1] = item.name
+			rows[item.name or ""] = item
+		end,
+		exec = function()
+			local row = rows[table.remove(picks, 1)]
+			if row then
+				_G[row.action](row.id)
+			end
+		end,
 	}
 end}
 neutrino = function()
@@ -236,6 +247,24 @@ check("the categories come as a menu", ok and menus[1] and has(menus[1].items, "
 ok, err = quiet(get_movies, 1)
 check("the films come as a menu", ok and has(menus[2].items, "Film Eins"), err)
 check("a film without a stream is left out", not has(menus[2].items, "Film ohne Stream"))
+
+-- the server counts the pages of a category from 0, the menu from 1
+local first, second = "Film der ersten Seite", "Film der zweiten Seite"
+for nr, title in ipairs({first, second}) do
+	lists["page=" .. nr - 1] = {pages = 2, posts = {{title = title, content = "", custom_fields = {Streaming = {"Film"}}}}}
+end
+lists["page=2"] = {pages = 2, posts = {}}
+answer = function(url) return url:match("page=%d+") or "categories" end
+picks = {"Highlights", "Nächste Seite", "Vorherige Seite"}
+ok, err = start()
+for i, want in ipairs({
+	{"a category opens with its first page", "Seite 1 von 2", first},
+	{"the next page follows", "Seite 2 von 2", second},
+	{"the previous page comes back", "Seite 1 von 2", first},
+}) do
+	local items = menus[i + 1] and menus[i + 1].items or {}
+	check(want[1], ok and has(items, want[2]) and has(items, want[3]), err or table.concat(items, ", "))
+end
 
 -- the names of the files
 local films = tmp .. "/films"
