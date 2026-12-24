@@ -225,7 +225,7 @@ end
 -- Filme zur Kategorie laden (variabel Pro Seite)
 function get_movies(_id)
 	local index = tonumber(_id);
-	local page_nr = tonumber(page);
+	local page_nr = tonumber(page) - 1; -- the server counts from 0
 	movies = {};
 
 	last_category_id = index;
