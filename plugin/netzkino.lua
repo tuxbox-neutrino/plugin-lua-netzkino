@@ -536,6 +536,26 @@ function is_error_page(file)
 	return first == "<"
 end
 
+-- true while a curl writes to that file: the command line of a running program
+-- then names the file behind -o
+function is_downloading(file)
+	local p = io.popen("echo /proc/[0-9]*/cmdline")
+	local names = p:read("*a")
+	p:close()
+	for name in names:gmatch("%S+") do
+		local f = io.open(name, "rb")
+		if f then
+			-- nothing to read when the program has just ended
+			local args = f:read("*a") or ""
+			f:close()
+			if args:find("\0-o\0" .. file .. "\0", 1, true) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 --Stream downloaden
 function download_stream(_id)
 
@@ -559,19 +579,26 @@ function download_stream(_id)
 
 	local movie_file = d_path .. "/" .. title_to_filename(title) .. ".mp4";
 
-	-- curl would take an error page saved under this name for the start of the
-	-- film and append the rest
-	if is_error_page(movie_file) then
-		os.remove(movie_file)
-	end
+	-- a second curl would write into the same file
+	local loading = is_downloading(movie_file)
 
-	local h = hintbox.new{caption=caption, text="Download: " .. title, icon=netzkino_png}
+	local h = hintbox.new{caption=caption, text=(loading and "Wird schon geladen: " or "Download: ") .. title, icon=netzkino_png}
 	h:paint()
 	local i = 0
 	repeat
 		i = i + 1
 		msg, data = n:GetInput(500)
 	until msg == RC.ok or msg == RC.home or i == 4 -- 2 seconds
+	if loading then
+		h:hide()
+		return
+	end
+
+	-- curl would take an error page saved under this name for the start of the
+	-- film and append the rest
+	if is_error_page(movie_file) then
+		os.remove(movie_file)
+	end
 	print("downloading " .. movie_file .. " " .. url)
 	-- The shell reports a failure: curl runs on in the background, and its
 	-- result comes long after this call has returned. Without --fail curl
